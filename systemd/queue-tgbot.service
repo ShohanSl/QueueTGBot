@@ -7,11 +7,11 @@ Wants=network-online.target
 Type=oneshot
 
 # TODO: Replace this path with your absolute project path.
-WorkingDirectory=/REPLACE_WITH_ABSOLUTE_PROJECT_PATH/QueueTGBot
+WorkingDirectory=/home/server/QueueTGBot/QueueTGBot
 
 # Loads BOT_TOKEN, ADMIN_PASSWORD, GROUP_CHAT_ID, DATABASE_PATH, LOG_DIR, SLEEP_ENABLED, etc.
 # TODO: Replace this path with your absolute project path.
-EnvironmentFile=/REPLACE_WITH_ABSOLUTE_PROJECT_PATH/QueueTGBot/.env
+EnvironmentFile=/home/server/QueueTGBot/QueueTGBot/.env
 
 # Allows `python -m queue_tg_bot.main` to import from `src/queue_tg_bot`.
 Environment=PYTHONPATH=src
