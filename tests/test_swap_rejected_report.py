@@ -1,0 +1,201 @@
+from __future__ import annotations
+
+from pathlib import Path
+from types import SimpleNamespace
+
+from telegram import Chat, Message, Update, User
+
+from queue_tg_bot.db import create_poll_request, create_queue_with_entries, initialize_database, replace_users
+from queue_tg_bot.models import QueueMember
+from queue_tg_bot.swap_service import (
+    RejectedSwapReportItem,
+    format_rejected_swaps_report,
+    process_swaps_and_publish_final_queues,
+)
+from queue_tg_bot.user_registry import UserEntry
+
+
+class FakeTelegramClient:
+    def __init__(self) -> None:
+        self.sent_messages: list[tuple[int, str]] = []
+        self._next_message_id = 1000
+
+    def send_message_sync(self, chat_id: int, text: str) -> SimpleNamespace:
+        self.sent_messages.append((chat_id, text))
+        self._next_message_id += 1
+        return SimpleNamespace(message_id=self._next_message_id)
+
+
+def test_format_rejected_swaps_report_groups_by_reason() -> None:
+    formatted = format_rejected_swaps_report(
+        [
+            RejectedSwapReportItem(
+                raw_text="/swap АПК 19.03 общ Иванов - Сидоров",
+                reason="Хотя бы одна из указанных фамилий отсутствует в очереди.",
+            ),
+            RejectedSwapReportItem(
+                raw_text="/swap АПК 19.03 общ Петров - Сидоров",
+                reason="Хотя бы одна из указанных фамилий отсутствует в очереди.",
+            ),
+            RejectedSwapReportItem(
+                raw_text="/swap АПК 19.03 общ Иванов - Петров",
+                reason="Отправитель команды не является участником указанного обмена.",
+            ),
+        ]
+    )
+
+    assert "Отчет по отклоненным командам /swap:" in formatted
+    assert formatted.count("Причина: Хотя бы одна из указанных фамилий отсутствует в очереди.") == 1
+    assert "/swap АПК 19.03 общ Иванов - Сидоров" in formatted
+    assert "/swap АПК 19.03 общ Петров - Сидоров" in formatted
+    assert "Причина: Отправитель команды не является участником указанного обмена." in formatted
+
+
+def test_process_swaps_and_publish_final_queues_sends_single_grouped_report(tmp_path: Path) -> None:
+    database_path = tmp_path / "test.sqlite3"
+    initialize_database(database_path)
+    replace_users(
+        database_path,
+        [
+            UserEntry(user_id=1, last_name="Иванов"),
+            UserEntry(user_id=2, last_name="Петров"),
+            UserEntry(user_id=3, last_name="Сидоров"),
+        ],
+    )
+    create_poll_request(
+        database_path,
+        subject="АПК",
+        lesson_date="2026-03-19",
+        lesson_type="общ",
+        requested_by_user_id=1,
+        requested_at="2026-03-18T12:00:00+03:00",
+        publish_date="2026-03-18",
+    )
+    create_queue_with_entries(
+        database_path,
+        poll_request_id=1,
+        subject="АПК",
+        lesson_date="2026-03-19",
+        lesson_type="общ",
+        created_at="2026-03-18T20:00:00+03:00",
+        carryover_members=[],
+        regular_members=[
+            QueueMember(user_id=1, last_name="Иванов"),
+            QueueMember(user_id=2, last_name="Петров"),
+        ],
+    )
+
+    telegram_client = FakeTelegramClient()
+    updates = [
+        _build_swap_update(
+            update_id=1,
+            message_id=10,
+            user_id=99,
+            text="/swap АПК 19.03 общ Иванов - Петров",
+        ),
+        _build_swap_update(
+            update_id=2,
+            message_id=11,
+            user_id=1,
+            text="/swap АПК 19.03 общ Иванов - Смирнов",
+        ),
+        _build_swap_update(
+            update_id=3,
+            message_id=12,
+            user_id=2,
+            text="/swap АПК 19.03 общ Петров - Смирнов",
+        ),
+    ]
+
+    result = process_swaps_and_publish_final_queues(
+        database_path=database_path,
+        updates=updates,
+        telegram_client=telegram_client,
+        group_chat_id=-100123,
+        timezone_name="Europe/Minsk",
+    )
+
+    assert result.processed_count == 0
+    assert result.rejected_count == 3
+    assert len(telegram_client.sent_messages) == 2
+
+    final_queue_message = telegram_client.sent_messages[0][1]
+    rejected_report = telegram_client.sent_messages[1][1]
+
+    assert "Финальная очередь: АПК 19.03 Общее занятие" in final_queue_message
+    assert "Отчет по отклоненным командам /swap:" in rejected_report
+    assert rejected_report.count("Причина: Хотя бы одна из указанных фамилий отсутствует в очереди.") == 1
+    assert "/swap АПК 19.03 общ Иванов - Смирнов" in rejected_report
+    assert "/swap АПК 19.03 общ Петров - Смирнов" in rejected_report
+    assert "Причина: Отправитель команды не является участником указанного обмена." in rejected_report
+
+
+def test_process_swaps_accepts_case_insensitive_subject_type_and_last_names(tmp_path: Path) -> None:
+    database_path = tmp_path / "test.sqlite3"
+    initialize_database(database_path)
+    replace_users(
+        database_path,
+        [
+            UserEntry(user_id=1, last_name="Иванов"),
+            UserEntry(user_id=2, last_name="Петров"),
+        ],
+    )
+    create_poll_request(
+        database_path,
+        subject="АПК",
+        lesson_date="2026-03-19",
+        lesson_type="общ",
+        requested_by_user_id=1,
+        requested_at="2026-03-18T12:00:00+03:00",
+        publish_date="2026-03-18",
+    )
+    create_queue_with_entries(
+        database_path,
+        poll_request_id=1,
+        subject="АПК",
+        lesson_date="2026-03-19",
+        lesson_type="общ",
+        created_at="2026-03-18T20:00:00+03:00",
+        carryover_members=[],
+        regular_members=[
+            QueueMember(user_id=1, last_name="Иванов"),
+            QueueMember(user_id=2, last_name="Петров"),
+        ],
+    )
+
+    telegram_client = FakeTelegramClient()
+    updates = [
+        _build_swap_update(
+            update_id=1,
+            message_id=10,
+            user_id=1,
+            text="/swap апк 19.03 ОБЩ иВАНОВ - пЕТРОВ",
+        ),
+    ]
+
+    result = process_swaps_and_publish_final_queues(
+        database_path=database_path,
+        updates=updates,
+        telegram_client=telegram_client,
+        group_chat_id=-100123,
+        timezone_name="Europe/Minsk",
+    )
+
+    assert result.processed_count == 1
+    assert result.rejected_count == 0
+    assert len(telegram_client.sent_messages) == 1
+    assert "1. Петров" in telegram_client.sent_messages[0][1]
+    assert "2. Иванов" in telegram_client.sent_messages[0][1]
+
+
+def _build_swap_update(*, update_id: int, message_id: int, user_id: int, text: str) -> Update:
+    user = User(id=user_id, first_name="User", is_bot=False)
+    chat = Chat(id=-100123, type="group")
+    message = Message(
+        message_id=message_id,
+        date=None,
+        chat=chat,
+        from_user=user,
+        text=text,
+    )
+    return Update(update_id=update_id, message=message)
