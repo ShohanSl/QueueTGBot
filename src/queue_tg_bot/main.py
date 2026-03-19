@@ -117,7 +117,13 @@ def main() -> None:
         telegram_stats.permanent_failures,
     )
 
-    finalize_run(config.sleep_enabled)
+    # To avoid accidental suspension on manual runs outside time windows,
+    # only request system sleep when the bot actually ran a scenario.
+    if run_mode != RunMode.IDLE:
+        finalize_run(config.sleep_enabled)
+    else:
+        logger.info("Run mode is IDLE. Sleep request is skipped.")
+
     logger.info("Application finished.")
 
 

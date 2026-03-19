@@ -1,0 +1,25 @@
+[Unit]
+Description=QueueTGBot oneshot run
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+
+# TODO: Replace this path with your absolute project path.
+WorkingDirectory=/REPLACE_WITH_ABSOLUTE_PROJECT_PATH/QueueTGBot
+
+# Loads BOT_TOKEN, ADMIN_PASSWORD, GROUP_CHAT_ID, DATABASE_PATH, LOG_DIR, SLEEP_ENABLED, etc.
+# TODO: Replace this path with your absolute project path.
+EnvironmentFile=/REPLACE_WITH_ABSOLUTE_PROJECT_PATH/QueueTGBot/.env
+
+# Allows `python -m queue_tg_bot.main` to import from `src/queue_tg_bot`.
+Environment=PYTHONPATH=src
+
+ExecStart=/usr/bin/python3 -m queue_tg_bot.main
+
+# Avoid systemd killing the process too early in slow network conditions.
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target

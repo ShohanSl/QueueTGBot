@@ -1,0 +1,12 @@
+[Unit]
+Description=QueueTGBot wake at build queue window (20:00)
+
+[Timer]
+OnCalendar=*-*-* 20:00:00
+Persistent=true
+WakeSystem=true
+AccuracySec=1min
+Unit=queue-tgbot.service
+
+[Install]
+WantedBy=timers.target

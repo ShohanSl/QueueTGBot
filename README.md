@@ -162,3 +162,23 @@ PYTHONPATH=src python -m queue_tg_bot.bootstrap
 - не продвигать `last_update_id`, если обработка update завершилась с ошибкой;
 - использовать SQLite в режиме WAL с `busy_timeout`;
 - публиковать финальную версию очереди.
+
+## systemd: пробуждение, запуск и сон (Fedora Server)
+
+Если включить `SLEEP_ENABLED=true` в `.env`, то после завершения задач бот вызовет `systemctl suspend`.
+Чтобы система сама просыпалась в нужные окна, добавьте unit-файлы из папки `systemd/` в `/etc/systemd/system/` и настройте их.
+
+1. В `.env` установите `SLEEP_ENABLED=true` (и при желании `SLEEP_TARGET=suspend`).
+2. Откройте `systemd/queue-tgbot.service` и замените `WorkingDirectory` и `EnvironmentFile` на ваш абсолютный путь к проекту.
+3. Скопируйте файлы в `/etc/systemd/system/`: `queue-tgbot.service`, `queue-tgbot-create.timer`, `queue-tgbot-build.timer`, `queue-tgbot-finalize.timer`.
+4. Выполните на сервере:
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now queue-tgbot-create.timer queue-tgbot-build.timer queue-tgbot-finalize.timer
+```
+5. Логи смотрите так:
+```bash
+journalctl -u queue-tgbot.service -b --no-pager
+```
+
+Важно: `OnCalendar` в systemd использует *системную* таймзону. Чтобы окна 08:00/12:00/20:00 совпадали с логикой бота, задайте `TIMEZONE` в `.env` равным системной таймзоне.
