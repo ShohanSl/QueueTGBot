@@ -5,18 +5,20 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
+User=viacheslav
+ExecStartPre=/bin/sleep 10
 
 # TODO: Replace this path with your absolute project path.
-WorkingDirectory=/home/server/QueueTGBot/QueueTGBot
+WorkingDirectory=/home/viacheslav/QueueTGBot
 
 # Loads BOT_TOKEN, ADMIN_PASSWORD, GROUP_CHAT_ID, DATABASE_PATH, LOG_DIR, SLEEP_ENABLED, etc.
 # TODO: Replace this path with your absolute project path.
-EnvironmentFile=/home/server/QueueTGBot/QueueTGBot/.env
+EnvironmentFile=/etc/queue-tgbot/.env
 
 # Allows `python -m queue_tg_bot.main` to import from `src/queue_tg_bot`.
 Environment=PYTHONPATH=src
 
-ExecStart=/usr/bin/python3 -m queue_tg_bot.main
+ExecStart=/home/viacheslav/QueueTGBot/.venv/bin/python -m queue_tg_bot.main
 
 # Avoid systemd killing the process too early in slow network conditions.
 TimeoutStartSec=600

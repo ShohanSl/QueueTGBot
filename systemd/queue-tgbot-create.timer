@@ -2,7 +2,7 @@
 Description=QueueTGBot wake at create window (12:00)
 
 [Timer]
-OnCalendar=*-*-* 12:00:00
+OnCalendar=*-*-* 11:06:00
 Persistent=true
 WakeSystem=true
 AccuracySec=1min
