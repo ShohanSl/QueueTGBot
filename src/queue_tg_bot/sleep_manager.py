@@ -31,10 +31,12 @@ def _attempt_system_sleep(sleep_target: str) -> None:
         logger.error("systemctl not found in PATH. Cannot sleep the system.")
         return
 
-    logger.info("Requesting system sleep: systemctl %s", sleep_target)
+    cmd = ["sudo", systemctl, sleep_target] if os.geteuid() != 0 else [systemctl, sleep_target]
+
+    logger.info("Requesting system sleep: %s", cmd)
     try:
         completed = subprocess.run(
-            ["systemctl", sleep_target],
+            cmd,
             capture_output=True,
             text=True,
             timeout=30,
