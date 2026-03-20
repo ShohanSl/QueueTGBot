@@ -39,6 +39,7 @@ async def main() -> None:
             print(f"  chat_id: {chat.id}")
             print(f"  chat_type: {chat.type}")
             print(f"  chat_title: {chat.title}")
+            print(f"  message_thread_id: {message.message_thread_id}")
             print(f"  from_user_id: {user.id if user else 'unknown'}")
             print(f"  from_username: @{user.username}" if user and user.username else "  from_username: None")
             print(f"  text: {message.text}")

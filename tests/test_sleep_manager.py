@@ -19,6 +19,7 @@ def test_finalize_run_does_not_suspend_when_disabled(monkeypatch) -> None:
 def test_finalize_run_requests_suspend_when_enabled(monkeypatch) -> None:
     monkeypatch.setenv("SLEEP_TARGET", "suspend")
     monkeypatch.setattr(sleep_manager.shutil, "which", lambda _: "/usr/bin/systemctl")
+    monkeypatch.setattr(sleep_manager.os, "geteuid", lambda: 0)
 
     called: list[list[str]] = []
 
@@ -30,12 +31,13 @@ def test_finalize_run_requests_suspend_when_enabled(monkeypatch) -> None:
 
     sleep_manager.finalize_run(sleep_enabled=True)
 
-    assert called == [["systemctl", "suspend"]]
+    assert called == [["/usr/bin/systemctl", "suspend"]]
 
 
 def test_finalize_run_falls_back_to_suspend_on_unknown_target(monkeypatch) -> None:
     monkeypatch.setenv("SLEEP_TARGET", "unknown-action")
     monkeypatch.setattr(sleep_manager.shutil, "which", lambda _: "/usr/bin/systemctl")
+    monkeypatch.setattr(sleep_manager.os, "geteuid", lambda: 0)
 
     called: list[list[str]] = []
 
@@ -47,5 +49,4 @@ def test_finalize_run_falls_back_to_suspend_on_unknown_target(monkeypatch) -> No
 
     sleep_manager.finalize_run(sleep_enabled=True)
 
-    assert called == [["systemctl", "suspend"]]
-
+    assert called == [["/usr/bin/systemctl", "suspend"]]

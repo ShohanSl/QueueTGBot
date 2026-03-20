@@ -15,6 +15,7 @@ def load_config() -> AppConfig:
     bot_token = _get_required("BOT_TOKEN")
     admin_password = _get_required("ADMIN_PASSWORD")
     group_chat_id = int(_get_required("GROUP_CHAT_ID"))
+    group_message_thread_id = _get_optional_int("GROUP_MESSAGE_THREAD_ID")
     database_path = Path(_get_required("DATABASE_PATH"))
     log_dir = Path(_get_required("LOG_DIR"))
     sleep_enabled = _get_bool("SLEEP_ENABLED", default=False)
@@ -39,6 +40,7 @@ def load_config() -> AppConfig:
         bot_token=bot_token,
         admin_password=admin_password,
         group_chat_id=group_chat_id,
+        group_message_thread_id=group_message_thread_id,
         database_path=database_path,
         log_dir=log_dir,
         sleep_enabled=sleep_enabled,
@@ -61,9 +63,23 @@ def _get_bool(name: str, default: bool) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _get_optional_int(name: str) -> int | None:
+    value = os.getenv(name)
+    if value is None:
+        return None
+
+    stripped = value.strip()
+    if stripped == "":
+        return None
+
+    try:
+        return int(stripped)
+    except ValueError as error:
+        raise ValueError(f"Environment variable {name} must be an integer.") from error
+
+
 def _parse_time(value: str) -> time:
     try:
         return datetime.strptime(value, "%H:%M").time()
     except ValueError as error:
         raise ValueError(f"Invalid time value: {value}. Expected HH:MM.") from error
-

@@ -26,6 +26,7 @@ class AppConfig:
     bot_token: str
     admin_password: str
     group_chat_id: int
+    group_message_thread_id: int | None
     database_path: Path
     log_dir: Path
     sleep_enabled: bool

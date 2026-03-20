@@ -46,6 +46,7 @@ def process_swaps_and_publish_final_queues(
     updates: list[Update],
     telegram_client: TelegramClient,
     group_chat_id: int,
+    group_message_thread_id: int | None,
     timezone_name: str,
 ) -> SwapProcessingResult:
     now = datetime.now(ZoneInfo(timezone_name))
@@ -60,6 +61,10 @@ def process_swaps_and_publish_final_queues(
         if message is None or message.text is None:
             continue
         if message.chat.type not in {"group", "supergroup"}:
+            continue
+        if message.chat.id != group_chat_id:
+            continue
+        if group_message_thread_id is not None and message.message_thread_id != group_message_thread_id:
             continue
         if has_swap_command_for_update(database_path, telegram_update_id=update.update_id):
             continue
@@ -83,12 +88,14 @@ def process_swaps_and_publish_final_queues(
         database_path=database_path,
         telegram_client=telegram_client,
         group_chat_id=group_chat_id,
+        group_message_thread_id=group_message_thread_id,
         lesson_date=lesson_date,
         timezone_name=timezone_name,
     )
     publish_rejected_swaps_report(
         telegram_client=telegram_client,
         group_chat_id=group_chat_id,
+        group_message_thread_id=group_message_thread_id,
         rejected_items=rejected_items,
     )
 
@@ -104,6 +111,7 @@ def publish_final_queues_for_lesson_date(
     database_path,
     telegram_client: TelegramClient,
     group_chat_id: int,
+    group_message_thread_id: int | None,
     lesson_date: str,
     timezone_name: str,
 ) -> list[int]:
@@ -115,7 +123,11 @@ def publish_final_queues_for_lesson_date(
         try:
             entries = list_queue_entries(database_path, queue_id=queue_record.queue_id)
             message_text = format_final_queue_message(queue_record, entries)
-            sent_message = telegram_client.send_message_sync(chat_id=group_chat_id, text=message_text)
+            sent_message = telegram_client.send_message_sync(
+                chat_id=group_chat_id,
+                text=message_text,
+                message_thread_id=group_message_thread_id,
+            )
             set_queue_final_message(
                 database_path,
                 queue_id=queue_record.queue_id,
@@ -153,6 +165,7 @@ def publish_rejected_swaps_report(
     *,
     telegram_client: TelegramClient,
     group_chat_id: int,
+    group_message_thread_id: int | None,
     rejected_items: list[RejectedSwapReportItem],
 ) -> None:
     if not rejected_items:
@@ -162,6 +175,7 @@ def publish_rejected_swaps_report(
         telegram_client.send_message_sync(
             chat_id=group_chat_id,
             text=format_rejected_swaps_report(rejected_items),
+            message_thread_id=group_message_thread_id,
         )
     except Exception:
         logger.exception("Failed to publish rejected swap report.")

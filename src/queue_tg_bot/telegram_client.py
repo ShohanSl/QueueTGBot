@@ -52,13 +52,20 @@ class TelegramClient:
                 ),
             )
 
-    async def send_message(self, chat_id: int, text: str) -> Message:
+    async def send_message(
+        self,
+        chat_id: int,
+        text: str,
+        *,
+        message_thread_id: int | None = None,
+    ) -> Message:
         async with Bot(token=self.bot_token) as bot:
             return await self._call_with_retry(
                 "send_message",
                 lambda: bot.send_message(
                     chat_id=chat_id,
                     text=text,
+                    message_thread_id=message_thread_id,
                     read_timeout=self.SEND_READ_TIMEOUT,
                     connect_timeout=self.CONNECT_TIMEOUT,
                     write_timeout=self.WRITE_TIMEOUT,
@@ -66,7 +73,14 @@ class TelegramClient:
                 ),
             )
 
-    async def send_poll(self, chat_id: int, question: str, options: list[str]) -> Message:
+    async def send_poll(
+        self,
+        chat_id: int,
+        question: str,
+        options: list[str],
+        *,
+        message_thread_id: int | None = None,
+    ) -> Message:
         async with Bot(token=self.bot_token) as bot:
             return await self._call_with_retry(
                 "send_poll",
@@ -75,6 +89,7 @@ class TelegramClient:
                     question=question,
                     options=options,
                     is_anonymous=False,
+                    message_thread_id=message_thread_id,
                     read_timeout=self.SEND_READ_TIMEOUT,
                     connect_timeout=self.CONNECT_TIMEOUT,
                     write_timeout=self.WRITE_TIMEOUT,
@@ -85,11 +100,37 @@ class TelegramClient:
     def get_updates_sync(self, offset: int | None = None) -> list[Update]:
         return asyncio.run(self.get_updates(offset=offset))
 
-    def send_message_sync(self, chat_id: int, text: str) -> Message:
-        return asyncio.run(self.send_message(chat_id=chat_id, text=text))
+    def send_message_sync(
+        self,
+        chat_id: int,
+        text: str,
+        *,
+        message_thread_id: int | None = None,
+    ) -> Message:
+        return asyncio.run(
+            self.send_message(
+                chat_id=chat_id,
+                text=text,
+                message_thread_id=message_thread_id,
+            )
+        )
 
-    def send_poll_sync(self, chat_id: int, question: str, options: list[str]) -> Message:
-        return asyncio.run(self.send_poll(chat_id=chat_id, question=question, options=options))
+    def send_poll_sync(
+        self,
+        chat_id: int,
+        question: str,
+        options: list[str],
+        *,
+        message_thread_id: int | None = None,
+    ) -> Message:
+        return asyncio.run(
+            self.send_poll(
+                chat_id=chat_id,
+                question=question,
+                options=options,
+                message_thread_id=message_thread_id,
+            )
+        )
 
     def get_stats(self) -> TelegramClientStats:
         return TelegramClientStats(

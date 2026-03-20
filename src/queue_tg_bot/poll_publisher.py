@@ -31,6 +31,7 @@ def publish_pending_polls(
     database_path,
     telegram_client: TelegramClient,
     group_chat_id: int,
+    group_message_thread_id: int | None,
     timezone_name: str,
 ) -> PublishResult:
     now = datetime.now(ZoneInfo(timezone_name))
@@ -48,6 +49,7 @@ def publish_pending_polls(
                 chat_id=group_chat_id,
                 question=question,
                 options=["Сдаю", "Не сдаю"],
+                message_thread_id=group_message_thread_id,
             )
             mark_poll_request_published(
                 database_path,

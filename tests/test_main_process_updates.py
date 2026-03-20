@@ -12,7 +12,13 @@ from queue_tg_bot.models import ScheduleConfig, TimeWindow
 
 
 class FailingTelegramClient:
-    def send_message_sync(self, chat_id: int, text: str) -> SimpleNamespace:
+    def send_message_sync(
+        self,
+        chat_id: int,
+        text: str,
+        *,
+        message_thread_id: int | None = None,
+    ) -> SimpleNamespace:
         raise TimeoutError("send failed")
 
 
@@ -34,7 +40,11 @@ def test_process_updates_does_not_advance_last_update_id_after_failure(tmp_path:
         text="wrong-password",
     )
 
-    config = SimpleNamespace(timezone_name="Europe/Minsk", schedule=_schedule())
+    config = SimpleNamespace(
+        timezone_name="Europe/Minsk",
+        schedule=_schedule(),
+        group_message_thread_id=None,
+    )
     process_updates(
         config=config,
         database_path=database_path,

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 from telegram import Chat, Message, Update, User
 
@@ -15,13 +17,24 @@ from queue_tg_bot.swap_service import (
 from queue_tg_bot.user_registry import UserEntry
 
 
+def _today_strings() -> tuple[str, str]:
+    lesson_date = datetime.now(ZoneInfo("Europe/Minsk")).date()
+    return lesson_date.isoformat(), lesson_date.strftime("%d.%m")
+
+
 class FakeTelegramClient:
     def __init__(self) -> None:
-        self.sent_messages: list[tuple[int, str]] = []
+        self.sent_messages: list[tuple[int, str, int | None]] = []
         self._next_message_id = 1000
 
-    def send_message_sync(self, chat_id: int, text: str) -> SimpleNamespace:
-        self.sent_messages.append((chat_id, text))
+    def send_message_sync(
+        self,
+        chat_id: int,
+        text: str,
+        *,
+        message_thread_id: int | None = None,
+    ) -> SimpleNamespace:
+        self.sent_messages.append((chat_id, text, message_thread_id))
         self._next_message_id += 1
         return SimpleNamespace(message_id=self._next_message_id)
 
@@ -52,6 +65,7 @@ def test_format_rejected_swaps_report_groups_by_reason() -> None:
 
 
 def test_process_swaps_and_publish_final_queues_sends_single_grouped_report(tmp_path: Path) -> None:
+    lesson_date_iso, lesson_date_text = _today_strings()
     database_path = tmp_path / "test.sqlite3"
     initialize_database(database_path)
     replace_users(
@@ -65,7 +79,7 @@ def test_process_swaps_and_publish_final_queues_sends_single_grouped_report(tmp_
     create_poll_request(
         database_path,
         subject="АПК",
-        lesson_date="2026-03-19",
+        lesson_date=lesson_date_iso,
         lesson_type="общ",
         requested_by_user_id=1,
         requested_at="2026-03-18T12:00:00+03:00",
@@ -75,7 +89,7 @@ def test_process_swaps_and_publish_final_queues_sends_single_grouped_report(tmp_
         database_path,
         poll_request_id=1,
         subject="АПК",
-        lesson_date="2026-03-19",
+        lesson_date=lesson_date_iso,
         lesson_type="общ",
         created_at="2026-03-18T20:00:00+03:00",
         carryover_members=[],
@@ -87,31 +101,32 @@ def test_process_swaps_and_publish_final_queues_sends_single_grouped_report(tmp_
 
     telegram_client = FakeTelegramClient()
     updates = [
-        _build_swap_update(
-            update_id=1,
-            message_id=10,
-            user_id=99,
-            text="/swap АПК 19.03 общ Иванов - Петров",
-        ),
-        _build_swap_update(
-            update_id=2,
-            message_id=11,
-            user_id=1,
-            text="/swap АПК 19.03 общ Иванов - Смирнов",
-        ),
-        _build_swap_update(
-            update_id=3,
-            message_id=12,
-            user_id=2,
-            text="/swap АПК 19.03 общ Петров - Смирнов",
-        ),
-    ]
+            _build_swap_update(
+                update_id=1,
+                message_id=10,
+                user_id=99,
+                text=f"/swap АПК {lesson_date_text} общ Иванов - Петров",
+            ),
+            _build_swap_update(
+                update_id=2,
+                message_id=11,
+                user_id=1,
+                text=f"/swap АПК {lesson_date_text} общ Иванов - Смирнов",
+            ),
+            _build_swap_update(
+                update_id=3,
+                message_id=12,
+                user_id=2,
+                text=f"/swap АПК {lesson_date_text} общ Петров - Смирнов",
+            ),
+        ]
 
     result = process_swaps_and_publish_final_queues(
         database_path=database_path,
         updates=updates,
         telegram_client=telegram_client,
         group_chat_id=-100123,
+        group_message_thread_id=None,
         timezone_name="Europe/Minsk",
     )
 
@@ -122,15 +137,16 @@ def test_process_swaps_and_publish_final_queues_sends_single_grouped_report(tmp_
     final_queue_message = telegram_client.sent_messages[0][1]
     rejected_report = telegram_client.sent_messages[1][1]
 
-    assert "Финальная очередь: АПК 19.03 Общее занятие" in final_queue_message
+    assert f"Финальная очередь: АПК {lesson_date_text} Общее занятие" in final_queue_message
     assert "Отчет по отклоненным командам /swap:" in rejected_report
     assert rejected_report.count("Причина: Хотя бы одна из указанных фамилий отсутствует в очереди.") == 1
-    assert "/swap АПК 19.03 общ Иванов - Смирнов" in rejected_report
-    assert "/swap АПК 19.03 общ Петров - Смирнов" in rejected_report
+    assert f"/swap АПК {lesson_date_text} общ Иванов - Смирнов" in rejected_report
+    assert f"/swap АПК {lesson_date_text} общ Петров - Смирнов" in rejected_report
     assert "Причина: Отправитель команды не является участником указанного обмена." in rejected_report
 
 
 def test_process_swaps_accepts_case_insensitive_subject_type_and_last_names(tmp_path: Path) -> None:
+    lesson_date_iso, lesson_date_text = _today_strings()
     database_path = tmp_path / "test.sqlite3"
     initialize_database(database_path)
     replace_users(
@@ -143,7 +159,7 @@ def test_process_swaps_accepts_case_insensitive_subject_type_and_last_names(tmp_
     create_poll_request(
         database_path,
         subject="АПК",
-        lesson_date="2026-03-19",
+        lesson_date=lesson_date_iso,
         lesson_type="общ",
         requested_by_user_id=1,
         requested_at="2026-03-18T12:00:00+03:00",
@@ -153,7 +169,7 @@ def test_process_swaps_accepts_case_insensitive_subject_type_and_last_names(tmp_
         database_path,
         poll_request_id=1,
         subject="АПК",
-        lesson_date="2026-03-19",
+        lesson_date=lesson_date_iso,
         lesson_type="общ",
         created_at="2026-03-18T20:00:00+03:00",
         carryover_members=[],
@@ -165,19 +181,20 @@ def test_process_swaps_accepts_case_insensitive_subject_type_and_last_names(tmp_
 
     telegram_client = FakeTelegramClient()
     updates = [
-        _build_swap_update(
-            update_id=1,
-            message_id=10,
-            user_id=1,
-            text="/swap апк 19.03 ОБЩ иВАНОВ - пЕТРОВ",
-        ),
-    ]
+            _build_swap_update(
+                update_id=1,
+                message_id=10,
+                user_id=1,
+                text=f"/swap апк {lesson_date_text} ОБЩ иВАНОВ - пЕТРОВ",
+            ),
+        ]
 
     result = process_swaps_and_publish_final_queues(
         database_path=database_path,
         updates=updates,
         telegram_client=telegram_client,
         group_chat_id=-100123,
+        group_message_thread_id=None,
         timezone_name="Europe/Minsk",
     )
 
@@ -188,7 +205,81 @@ def test_process_swaps_accepts_case_insensitive_subject_type_and_last_names(tmp_
     assert "2. Иванов" in telegram_client.sent_messages[0][1]
 
 
-def _build_swap_update(*, update_id: int, message_id: int, user_id: int, text: str) -> Update:
+def test_process_swaps_filters_updates_and_publication_by_configured_topic(tmp_path: Path) -> None:
+    lesson_date_iso, lesson_date_text = _today_strings()
+    database_path = tmp_path / "test.sqlite3"
+    initialize_database(database_path)
+    replace_users(
+        database_path,
+        [
+            UserEntry(user_id=1, last_name="Иванов"),
+            UserEntry(user_id=2, last_name="Петров"),
+        ],
+    )
+    create_poll_request(
+        database_path,
+        subject="АПК",
+        lesson_date=lesson_date_iso,
+        lesson_type="общ",
+        requested_by_user_id=1,
+        requested_at="2026-03-18T12:00:00+03:00",
+        publish_date="2026-03-18",
+    )
+    create_queue_with_entries(
+        database_path,
+        poll_request_id=1,
+        subject="АПК",
+        lesson_date=lesson_date_iso,
+        lesson_type="общ",
+        created_at="2026-03-18T20:00:00+03:00",
+        carryover_members=[],
+        regular_members=[
+            QueueMember(user_id=1, last_name="Иванов"),
+            QueueMember(user_id=2, last_name="Петров"),
+        ],
+    )
+
+    telegram_client = FakeTelegramClient()
+    updates = [
+            _build_swap_update(
+                update_id=1,
+                message_id=10,
+                user_id=1,
+                text=f"/swap АПК {lesson_date_text} общ Иванов - Петров",
+                message_thread_id=42,
+            ),
+            _build_swap_update(
+                update_id=2,
+                message_id=11,
+                user_id=1,
+                text=f"/swap АПК {lesson_date_text} общ Иванов - Петров",
+                message_thread_id=99,
+            ),
+        ]
+
+    result = process_swaps_and_publish_final_queues(
+        database_path=database_path,
+        updates=updates,
+        telegram_client=telegram_client,
+        group_chat_id=-100123,
+        group_message_thread_id=42,
+        timezone_name="Europe/Minsk",
+    )
+
+    assert result.processed_count == 1
+    assert result.rejected_count == 0
+    assert len(telegram_client.sent_messages) == 1
+    assert telegram_client.sent_messages[0][2] == 42
+
+
+def _build_swap_update(
+    *,
+    update_id: int,
+    message_id: int,
+    user_id: int,
+    text: str,
+    message_thread_id: int | None = None,
+) -> Update:
     user = User(id=user_id, first_name="User", is_bot=False)
     chat = Chat(id=-100123, type="group")
     message = Message(
@@ -197,5 +288,6 @@ def _build_swap_update(*, update_id: int, message_id: int, user_id: int, text: s
         chat=chat,
         from_user=user,
         text=text,
+        message_thread_id=message_thread_id,
     )
     return Update(update_id=update_id, message=message)

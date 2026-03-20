@@ -35,6 +35,7 @@ def build_and_publish_queues(
     database_path,
     telegram_client: TelegramClient,
     group_chat_id: int,
+    group_message_thread_id: int | None,
     timezone_name: str,
 ) -> QueueBuildResult:
     now = datetime.now(ZoneInfo(timezone_name))
@@ -78,7 +79,11 @@ def build_and_publish_queues(
                 submitter_user_ids=submitter_user_ids,
                 unknown_user_ids=unknown_user_ids,
             )
-            sent_message = telegram_client.send_message_sync(chat_id=group_chat_id, text=message_text)
+            sent_message = telegram_client.send_message_sync(
+                chat_id=group_chat_id,
+                text=message_text,
+                message_thread_id=group_message_thread_id,
+            )
             queue_id = create_queue_with_entries(
                 database_path,
                 poll_request_id=request.request_id,

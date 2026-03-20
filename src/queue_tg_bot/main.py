@@ -56,6 +56,7 @@ def main() -> None:
                 database_path=config.database_path,
                 telegram_client=telegram_client,
                 group_chat_id=config.group_chat_id,
+                group_message_thread_id=config.group_message_thread_id,
                 timezone_name=config.timezone_name,
             )
             logger.info(
@@ -72,6 +73,7 @@ def main() -> None:
                 database_path=config.database_path,
                 telegram_client=telegram_client,
                 group_chat_id=config.group_chat_id,
+                group_message_thread_id=config.group_message_thread_id,
                 timezone_name=config.timezone_name,
             )
             logger.info(
@@ -89,6 +91,7 @@ def main() -> None:
                 updates=updates,
                 telegram_client=telegram_client,
                 group_chat_id=config.group_chat_id,
+                group_message_thread_id=config.group_message_thread_id,
                 timezone_name=config.timezone_name,
             )
             logger.info(
