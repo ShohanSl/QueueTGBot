@@ -95,6 +95,7 @@ class QueueRecord:
     lesson_type: str
     status: str
     created_at: datetime
+    finalized_at: datetime | None = None
 
 
 @dataclass(slots=True, frozen=True)

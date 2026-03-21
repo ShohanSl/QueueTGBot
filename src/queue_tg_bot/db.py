@@ -943,7 +943,7 @@ def get_queue_by_lesson_params(
     with sqlite3.connect(database_path) as connection:
         rows = connection.execute(
             """
-            SELECT id, subject, lesson_date, lesson_type, status, created_at
+            SELECT id, subject, lesson_date, lesson_type, status, created_at, finalized_at
             FROM queues
             WHERE lesson_date = ?
             ORDER BY id DESC
@@ -962,6 +962,7 @@ def get_queue_by_lesson_params(
                 lesson_type=str(row[3]),
                 status=str(row[4]),
                 created_at=datetime.fromisoformat(row[5]),
+                finalized_at=datetime.fromisoformat(row[6]) if row[6] is not None else None,
             )
     return None
 
@@ -970,7 +971,7 @@ def list_queues_for_lesson_date(database_path: Path, *, lesson_date: str) -> lis
     with sqlite3.connect(database_path) as connection:
         rows = connection.execute(
             """
-            SELECT id, subject, lesson_date, lesson_type, status, created_at
+            SELECT id, subject, lesson_date, lesson_type, status, created_at, finalized_at
             FROM queues
             WHERE lesson_date = ?
             ORDER BY subject, lesson_type, id
@@ -986,6 +987,7 @@ def list_queues_for_lesson_date(database_path: Path, *, lesson_date: str) -> lis
             lesson_type=str(row[3]),
             status=str(row[4]),
             created_at=datetime.fromisoformat(row[5]),
+            finalized_at=datetime.fromisoformat(row[6]) if row[6] is not None else None,
         )
         for row in rows
     ]
@@ -995,7 +997,7 @@ def list_all_queues(database_path: Path) -> list[QueueRecord]:
     with sqlite3.connect(database_path) as connection:
         rows = connection.execute(
             """
-            SELECT id, subject, lesson_date, lesson_type, status, created_at
+            SELECT id, subject, lesson_date, lesson_type, status, created_at, finalized_at
             FROM queues
             ORDER BY lesson_date DESC, subject, lesson_type, id DESC
             """
@@ -1009,6 +1011,7 @@ def list_all_queues(database_path: Path) -> list[QueueRecord]:
             lesson_type=str(row[3]),
             status=str(row[4]),
             created_at=datetime.fromisoformat(row[5]),
+            finalized_at=datetime.fromisoformat(row[6]) if row[6] is not None else None,
         )
         for row in rows
     ]
