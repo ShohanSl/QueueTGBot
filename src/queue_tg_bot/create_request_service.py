@@ -46,7 +46,7 @@ def parse_create_command(
             "Можно создавать заявки только на текущую дату и более поздние."
         )
 
-    publish_date = lesson_date - timedelta(days=1)
+    publish_date = max(now.date(), lesson_date - timedelta(days=1))
 
     return CreateRequestCommand(
         subject=subject,

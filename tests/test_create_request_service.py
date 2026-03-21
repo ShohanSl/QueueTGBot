@@ -74,7 +74,7 @@ def test_create_command_accepts_same_day_requests() -> None:
     )
 
     assert parsed.lesson_date.isoformat() == "2026-03-19"
-    assert parsed.publish_date.isoformat() == "2026-03-18"
+    assert parsed.publish_date.isoformat() == "2026-03-19"
 
 
 def test_create_command_rejects_past_dates() -> None:
