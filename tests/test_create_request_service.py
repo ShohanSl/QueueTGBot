@@ -64,21 +64,23 @@ def test_create_command_rejects_invalid_date() -> None:
         )
 
 
-def test_create_command_rejects_same_day_requests() -> None:
+def test_create_command_accepts_same_day_requests() -> None:
     now = datetime.fromisoformat("2026-03-19T15:00:00+03:00")
 
-    with pytest.raises(ValueError, match="только на даты позже текущей"):
-        parse_create_command(
-            ["АПК", "19.03", "общ"],
-            now=now,
-            schedule=_build_schedule(),
-        )
+    parsed = parse_create_command(
+        ["АПК", "19.03", "общ"],
+        now=now,
+        schedule=_build_schedule(),
+    )
+
+    assert parsed.lesson_date.isoformat() == "2026-03-19"
+    assert parsed.publish_date.isoformat() == "2026-03-18"
 
 
 def test_create_command_rejects_past_dates() -> None:
     now = datetime.fromisoformat("2026-03-19T10:00:00+03:00")
 
-    with pytest.raises(ValueError, match="только на даты позже текущей"):
+    with pytest.raises(ValueError, match="текущую дату и более поздние"):
         parse_create_command(
             ["АПК", "18.03", "общ"],
             now=now,

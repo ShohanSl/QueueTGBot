@@ -40,10 +40,10 @@ def parse_create_command(
         raise ValueError("Тип занятия должен быть одним из: общ, 1пг, 2пг.")
 
     lesson_date = _parse_lesson_date(lesson_date_raw, now)
-    if lesson_date <= now.date():
+    if lesson_date < now.date():
         raise ValueError(
             f"Дата занятия {lesson_date:%d.%m} недопустима. "
-            "Можно создавать заявки только на даты позже текущей."
+            "Можно создавать заявки только на текущую дату и более поздние."
         )
 
     publish_date = lesson_date - timedelta(days=1)
