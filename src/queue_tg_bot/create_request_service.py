@@ -24,6 +24,8 @@ def parse_create_command(
     now: datetime,
     schedule: ScheduleConfig,
 ) -> CreateRequestCommand:
+    del schedule
+
     if len(args) != 3:
         raise ValueError(
             "Команда /create должна иметь формат: /create <предмет> <дата> <тип>"
@@ -40,23 +42,11 @@ def parse_create_command(
     lesson_date = _parse_lesson_date(lesson_date_raw, now)
     if lesson_date <= now.date():
         raise ValueError(
-            "Команда на создание опроса подана слишком поздно. "
-            f"Для даты {lesson_date:%d.%m} запрос нужно отправить не позже "
-            f"{(lesson_date - timedelta(days=1)):%d.%m} {schedule.create_window.start:%H:%M}."
+            f"Дата занятия {lesson_date:%d.%m} недопустима. "
+            "Можно создавать заявки только на даты позже текущей."
         )
 
     publish_date = lesson_date - timedelta(days=1)
-    deadline = datetime.combine(
-        publish_date,
-        schedule.create_window.start,
-        tzinfo=now.tzinfo,
-    )
-    if now > deadline:
-        raise ValueError(
-            "Команда на создание опроса подана слишком поздно. "
-            f"Для даты {lesson_date:%d.%m} запрос нужно отправить не позже "
-            f"{publish_date:%d.%m} {schedule.create_window.start:%H:%M}."
-        )
 
     return CreateRequestCommand(
         subject=subject,

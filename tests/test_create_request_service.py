@@ -14,7 +14,7 @@ def _build_schedule() -> ScheduleConfig:
     )
 
 
-def test_create_command_accepts_request_before_deadline() -> None:
+def test_create_command_accepts_future_request_before_old_deadline() -> None:
     now = datetime.fromisoformat("2026-03-17T11:30:00+03:00")
 
     parsed = parse_create_command(
@@ -29,15 +29,17 @@ def test_create_command_accepts_request_before_deadline() -> None:
     assert parsed.publish_date.isoformat() == "2026-03-17"
 
 
-def test_create_command_rejects_request_after_deadline() -> None:
+def test_create_command_accepts_future_request_after_old_deadline() -> None:
     now = datetime.fromisoformat("2026-03-17T15:00:00+03:00")
 
-    with pytest.raises(ValueError, match="слишком поздно"):
-        parse_create_command(
-            ["АПК", "18.03", "2пг"],
-            now=now,
-            schedule=_build_schedule(),
-        )
+    parsed = parse_create_command(
+        ["АПК", "18.03", "2пг"],
+        now=now,
+        schedule=_build_schedule(),
+    )
+
+    assert parsed.lesson_date.isoformat() == "2026-03-18"
+    assert parsed.publish_date.isoformat() == "2026-03-17"
 
 
 def test_create_command_rejects_invalid_lesson_type() -> None:
@@ -65,7 +67,7 @@ def test_create_command_rejects_invalid_date() -> None:
 def test_create_command_rejects_same_day_requests() -> None:
     now = datetime.fromisoformat("2026-03-19T15:00:00+03:00")
 
-    with pytest.raises(ValueError, match="слишком поздно"):
+    with pytest.raises(ValueError, match="только на даты позже текущей"):
         parse_create_command(
             ["АПК", "19.03", "общ"],
             now=now,
@@ -76,7 +78,7 @@ def test_create_command_rejects_same_day_requests() -> None:
 def test_create_command_rejects_past_dates() -> None:
     now = datetime.fromisoformat("2026-03-19T10:00:00+03:00")
 
-    with pytest.raises(ValueError, match="слишком поздно"):
+    with pytest.raises(ValueError, match="только на даты позже текущей"):
         parse_create_command(
             ["АПК", "18.03", "общ"],
             now=now,
