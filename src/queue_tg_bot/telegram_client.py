@@ -21,6 +21,7 @@ class TelegramClientStats:
 
 
 class TelegramClient:
+    GET_UPDATES_BATCH_LIMIT = 100
     GET_UPDATES_LONG_POLL_TIMEOUT = 5
     GET_UPDATES_READ_TIMEOUT = 15
     SEND_READ_TIMEOUT = 15
@@ -38,19 +39,42 @@ class TelegramClient:
             raise ValueError("Bot token is empty.")
         logger.info("Telegram client configured.")
 
-    async def get_updates(self, offset: int | None = None) -> list[Update]:
+    async def get_updates(
+        self,
+        offset: int | None = None,
+        *,
+        timeout: int | None = None,
+    ) -> list[Update]:
         async with Bot(token=self.bot_token) as bot:
             return await self._call_with_retry(
                 "get_updates",
                 lambda: bot.get_updates(
                     offset=offset,
-                    timeout=self.GET_UPDATES_LONG_POLL_TIMEOUT,
+                    limit=self.GET_UPDATES_BATCH_LIMIT,
+                    timeout=self.GET_UPDATES_LONG_POLL_TIMEOUT if timeout is None else timeout,
                     read_timeout=self.GET_UPDATES_READ_TIMEOUT,
                     connect_timeout=self.CONNECT_TIMEOUT,
                     write_timeout=self.WRITE_TIMEOUT,
                     pool_timeout=self.POOL_TIMEOUT,
                 ),
             )
+
+    async def get_all_updates(self, offset: int | None = None) -> list[Update]:
+        updates: list[Update] = []
+        next_offset = offset
+        request_timeout: int | None = None
+
+        while True:
+            batch = await self.get_updates(offset=next_offset, timeout=request_timeout)
+            if not batch:
+                return updates
+
+            updates.extend(batch)
+            if len(batch) < self.GET_UPDATES_BATCH_LIMIT:
+                return updates
+
+            next_offset = batch[-1].update_id + 1
+            request_timeout = 0
 
     async def send_message(
         self,
@@ -99,6 +123,9 @@ class TelegramClient:
 
     def get_updates_sync(self, offset: int | None = None) -> list[Update]:
         return asyncio.run(self.get_updates(offset=offset))
+
+    def get_all_updates_sync(self, offset: int | None = None) -> list[Update]:
+        return asyncio.run(self.get_all_updates(offset=offset))
 
     def send_message_sync(
         self,

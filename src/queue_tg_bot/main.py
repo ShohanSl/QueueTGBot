@@ -134,7 +134,7 @@ def fetch_updates(database_path, telegram_client: TelegramClient) -> list[Update
     last_update_id = get_last_update_id(database_path)
     offset = None if last_update_id is None else last_update_id + 1
     try:
-        updates = telegram_client.get_updates_sync(offset=offset)
+        updates = telegram_client.get_all_updates_sync(offset=offset)
     except Exception:
         logger.exception("Failed to fetch updates from Telegram. Continuing with empty update list.")
         return []
